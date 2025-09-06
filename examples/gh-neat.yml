@@ -1,0 +1,24 @@
+# Example gh-neat configuration file
+# Place this as .gh-neat.yml in your project root or home directory
+
+# Files to exclude from diffs (in addition to defaults)
+exclude:
+  - "*.generated.ts"
+  - "*.generated.js"
+  - "dist/*"
+  - "build/*"
+  - "vendor/*"
+  - "coverage/*"
+  - "*.map"
+
+# Whether to include lock files in diffs
+# Set to true to show package-lock.json, yarn.lock, etc.
+include_lock_files: false
+
+# Default base branch for comparisons
+# Used when auto-detecting branch comparisons
+default_base_branch: main
+
+# Color mode for diff output
+# Options: auto, always, never
+color_mode: auto
