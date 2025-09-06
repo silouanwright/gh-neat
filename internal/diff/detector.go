@@ -15,6 +15,7 @@ const (
 	TypeUnknown DiffType = iota
 	TypePR
 	TypeBranch
+	TypeUnstaged
 )
 
 // Detector detects the appropriate diff context
@@ -33,6 +34,12 @@ func (d *Detector) Detect(ctx context.Context) (DiffType, string, error) {
 		return TypePR, prNumber, nil
 	}
 
+	// Check if we have unstaged changes
+	hasChanges, err := d.hasUnstagedChanges(ctx)
+	if err == nil && hasChanges {
+		return TypeUnstaged, "", nil
+	}
+
 	// Check if we have an upstream branch
 	upstream, err := d.getUpstreamBranch(ctx)
 	if err == nil && upstream != "" {
@@ -46,6 +53,20 @@ func (d *Detector) Detect(ctx context.Context) (DiffType, string, error) {
 	}
 
 	return TypeUnknown, "", fmt.Errorf("unable to detect diff context")
+}
+
+// hasUnstagedChanges checks if there are unstaged changes
+func (d *Detector) hasUnstagedChanges(ctx context.Context) (bool, error) {
+	cmd := exec.CommandContext(ctx, "git", "diff", "--quiet")
+	err := cmd.Run()
+	// git diff --quiet returns exit code 1 if there are changes
+	if err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
+			return true, nil
+		}
+		return false, err
+	}
+	return false, nil
 }
 
 // getPRNumber checks if current branch is associated with a PR

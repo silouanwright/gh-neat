@@ -77,13 +77,16 @@ func runNeat(cmd *cobra.Command, args []string) error {
 		if args[0] == "branch" {
 			return runBranchDiff(cmd, args[1:])
 		}
+		// If it's not a subcommand, treat it as a branch spec
+		return executeBranchDiff(ctx, args[0])
 	}
 
 	// Auto-detect context
 	detector := diff.NewDetector()
 	diffType, target, err := detector.Detect(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to detect context: %w", err)
+		// If auto-detection fails, show unstaged changes
+		return executeUnstagedDiff(ctx)
 	}
 
 	switch diffType {
@@ -91,8 +94,11 @@ func runNeat(cmd *cobra.Command, args []string) error {
 		return executePRDiff(ctx, target)
 	case diff.TypeBranch:
 		return executeBranchDiff(ctx, target)
+	case diff.TypeUnstaged:
+		return executeUnstagedDiff(ctx)
 	default:
-		return fmt.Errorf("unable to determine diff context")
+		// Default to showing unstaged changes
+		return executeUnstagedDiff(ctx)
 	}
 }
 
@@ -265,6 +271,31 @@ func parseBranchSpec(spec string) (string, string, error) {
 	}
 	
 	return spec, currentBranch, nil
+}
+
+func executeUnstagedDiff(ctx context.Context) error {
+	// Load configuration
+	cfg, err := loadConfig()
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+
+	if verbose {
+		fmt.Fprintf(os.Stderr, "Showing unstaged changes...\n")
+	}
+
+	// Create diff filter
+	filter := diff.NewFilter(cfg)
+	
+	// Get and filter unstaged diff
+	executor := diff.NewGitExecutor()
+	diffContent, stats, err := executor.GetUnstagedDiff(ctx, filter)
+	if err != nil {
+		return fmt.Errorf("failed to get unstaged diff: %w", err)
+	}
+
+	// Output results
+	return outputDiff(diffContent, stats)
 }
 
 func outputDiff(content string, stats *diff.Stats) error {
